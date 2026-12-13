@@ -50,7 +50,7 @@ K-Means 是机器学习中最经典的聚类算法，也是课程人工智能基
 
 界面设计草图如下（左侧参数与状态区，右侧散点画布，底部播放控制栏）：
 
-![K-Means 聚类模拟器界面设计草图](assets/ui_mockup.svg)
+![K-Means 聚类模拟器界面设计草图](assets/ui_mockup.png)
 
 > 说明：上图为设计阶段的界面草图。实际运行的高清截图将在程序联调完成后补充到此处。
 
@@ -124,7 +124,8 @@ python ui.py
 ├── main.py                              # 主程序：事件串联与状态机（待集成）
 ├── test_core_assign.py                  # 算法 A 单元测试（29 个用例）
 ├── assets/
-│   └── ui_mockup.svg                    # 界面设计草图
+│   ├── ui_mockup.png                    # 界面设计草图（PNG，文档中使用）
+│   └── ui_mockup.svg                    # 界面设计草图（SVG 源文件，保留）
 └── legacy/
     └── kmeans.c                         # 早期 C 语言算法原型，仅供参照，非最终交付
 ```

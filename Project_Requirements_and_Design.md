@@ -34,7 +34,7 @@
 
 界面参考草图如下，左侧为参数与状态区，右侧为散点画布，底部为播放控制栏：
 
-![界面设计草图：K-Means 聚类迭代模拟器](assets/ui_mockup.svg)
+![界面设计草图：K-Means 聚类迭代模拟器](assets/ui_mockup.png)
 
 ## 2. 功能需求 ✅ 已按实现补全
 
@@ -101,7 +101,7 @@
 
 ### 4.3 界面设计
 
-界面草图见 1.4 节 `assets/ui_mockup.svg`。界面 A 的实现细节见其个人文档 `docs/interface-a.md`（在 `feature/ui-canvas` 分支），要点：
+界面草图见 1.4 节 `assets/ui_mockup.png`（SVG 源文件 `assets/ui_mockup.svg` 一并保留）。界面 A 的实现细节见其个人文档 `docs/interface-a.md`（在 `feature/ui-canvas` 分支），要点：
 
 - 画布 800×600，四周留白 50px；白色背景 + 浅灰网格线；
 - 三个簇配色：青 `#06B6D4` / 橙 `#F39C12` / 蓝 `#3498DB`；
