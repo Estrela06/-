@@ -403,7 +403,7 @@ class ScatterCanvas(tk.Canvas):
         return float(value)
 
     def _check_point(self, point: object, name: str) -> Tuple[float, float]:
-        """校验单个二维坐标；超出 [0,100] 时裁剪到边界并打印中文警告。"""
+        """校验单个二维坐标；超出 [0,8] 时裁剪到边界并打印中文警告。"""
         if (not isinstance(point, (tuple, list))
                 or len(point) != 2
                 or any(isinstance(v, bool) or not isinstance(v, (int, float))
