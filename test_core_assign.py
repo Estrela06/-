@@ -142,7 +142,7 @@ class TestGeneratePoints(unittest.TestCase):
         self.assertEqual(generate_points(0), [])
 
     def test_coordinates_in_unit_square(self):
-        """所有坐标必须落在 [0, 1]，界面层才能安全地乘画布宽高。"""
+        """算法层坐标必须落在 [0, 1]；传给界面前由集成层乘以 8 映射到 [0, 8]。"""
         for p in generate_points(200, random.Random(11)):
             self.assertGreaterEqual(p.x, 0.0)
             self.assertLessEqual(p.x, 1.0)
@@ -170,6 +170,7 @@ class TestInitCentroids(unittest.TestCase):
         self.assertEqual(len(init_centroids(4)), 4)
 
     def test_coordinates_in_unit_square(self):
+        """质心坐标同样落在 [0, 1]；界面 [0, 8] 由集成层乘以 8 映射得到。"""
         for c in init_centroids(5, random.Random(5)):
             self.assertTrue(0.0 <= c.x <= 1.0)
             self.assertTrue(0.0 <= c.y <= 1.0)
