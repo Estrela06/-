@@ -22,7 +22,7 @@ Point = Sequence[float]
 class ScatterCanvas(tk.Canvas):
     """K-Means 演示用散点画布。
 
-    画布 800×600，数据坐标范围 x∈[0,100]、y∈[0,100]，
+    画布 800×600，数据坐标范围 x∈[0,8]、y∈[0,8]，
     绘图区四周各留 50px 边距；数据 y 增大对应画布向上。
     """
 
@@ -31,9 +31,9 @@ class ScatterCanvas(tk.Canvas):
     CANVAS_HEIGHT: int = 600
     MARGIN: int = 50
     X_MIN: float = 0.0
-    X_MAX: float = 100.0
+    X_MAX: float = 8.0
     Y_MIN: float = 0.0
-    Y_MAX: float = 100.0
+    Y_MAX: float = 8.0
 
     # ---------- 视觉常量 ----------
     POINT_RADIUS: int = 4      # 散点半径
@@ -41,16 +41,14 @@ class ScatterCanvas(tk.Canvas):
     NEUTRAL: str = "#9E9E9E"          # 未分配标签的散点颜色（中性灰）
     LIGHT_NEUTRAL: str = "#D6D6D6"     # 高亮时其他无标签散点的淡化色
     CLUSTER_COLORS: Tuple[str, ...] = (
-        "#E74C3C",  # 簇 0：红
-        "#3498DB",  # 簇 1：蓝
-        "#2ECC71",  # 簇 2：绿
-        "#F39C12",  # 簇 3：橙
+        "#06B6D4",  # 簇 0：青
+        "#F39C12",  # 簇 1：橙
+        "#3498DB",  # 簇 2：蓝
     )
     LIGHT_COLORS: Tuple[str, ...] = (
-        "#F5B7B1",  # 簇 0 浅色（轨迹 / 淡化用）
-        "#A9CCE3",  # 簇 1 浅色
-        "#ABEBC6",  # 簇 2 浅色
-        "#FAD7A0",  # 簇 3 浅色
+        "#AEE8F3",  # 簇 0 浅色（轨迹 / 淡化用）
+        "#FAD7A0",  # 簇 1 浅色
+        "#A9CCE3",  # 簇 2 浅色
     )
 
     def __init__(
@@ -74,7 +72,7 @@ class ScatterCanvas(tk.Canvas):
         # 图元状态记录：高亮时只需 itemconfig，无需重绘
         self._point_items: List[int] = []          # 散点图元 id
         self._point_labels: Optional[List[int]] = None  # 散点对应的簇编号
-        self._centroid_items: List[int] = []       # 质心主圆图元 id
+        self._centroid_items: List[List[int]] = []  # 每个质心的图元 id 列表（叉号 5 个）
         self._centroid_labels: List[int] = []      # 质心对应的簇编号
         self._highlighted: Optional[int] = None    # 当前高亮的簇编号
 
@@ -164,7 +162,7 @@ class ScatterCanvas(tk.Canvas):
         centroids: Sequence[Sequence[float]],
         labels: Optional[Sequence[int]] = None,
     ) -> None:
-        """绘制质心：大圆点 + 黑色边框 + 白色加粗编号。
+        """绘制质心：叉号标记（黑色描边 + 簇颜色主线）+ 编号。
 
         centroids: [(x, y), ...] 质心坐标；
         labels: 各质心的簇编号，None 时按顺序取 0, 1, 2, ...
@@ -184,19 +182,35 @@ class ScatterCanvas(tk.Canvas):
             px, py = self.data_to_canvas(x, y)
             label = checked_labels[index]
             color = self._cluster_color(label)
-            item = self.create_oval(
-                px - self.CENTROID_RADIUS, py - self.CENTROID_RADIUS,
-                px + self.CENTROID_RADIUS, py + self.CENTROID_RADIUS,
-                fill=color, outline="#000000", width=2,
+            r = self.CENTROID_RADIUS
+            # 叉号两条对角线的端点
+            x1, y1 = px - r, py - r
+            x2, y2 = px + r, py + r
+            # 黑色描边层（略粗，形成边框效果）
+            under = [
+                self.create_line(x1, y1, x2, y2, fill="#000000", width=5,
+                                 capstyle=tk.ROUND,
+                                 tags=("centroids", f"cluster_{label}")),
+                self.create_line(x1, y2, x2, y1, fill="#000000", width=5,
+                                 capstyle=tk.ROUND,
+                                 tags=("centroids", f"cluster_{label}")),
+            ]
+            # 簇颜色主线（略细，叠在描边层之上）
+            main = [
+                self.create_line(x1, y1, x2, y2, fill=color, width=3,
+                                 capstyle=tk.ROUND,
+                                 tags=("centroids", f"cluster_{label}")),
+                self.create_line(x1, y2, x2, y1, fill=color, width=3,
+                                 capstyle=tk.ROUND,
+                                 tags=("centroids", f"cluster_{label}")),
+            ]
+            # 叉号右上角的簇编号
+            text = self.create_text(
+                px + r + 4, py - r - 4, text=str(label),
+                font=self._bold_font, fill=color, anchor="w",
                 tags=("centroids", f"cluster_{label}"),
             )
-            # 中心白色加粗编号，水平垂直居中
-            self.create_text(
-                px, py, text=str(label),
-                font=self._bold_font, fill="#FFFFFF",
-                tags=("centroids", f"cluster_{label}"),
-            )
-            self._centroid_items.append(item)
+            self._centroid_items.append(under + main + [text])
 
         self._apply_highlight()
 
@@ -284,10 +298,10 @@ class ScatterCanvas(tk.Canvas):
         top = self.MARGIN
         bottom = self.CANVAS_HEIGHT - self.MARGIN
 
-        # 次网格（每 10 单位）与主网格（每 25 单位）
-        for value in range(0, 101, 10):
+        # 次网格（每 1 单位）与主网格（每 2 单位）
+        for value in range(0, 9, 1):
             px, py = self.data_to_canvas(value, value)
-            major = (value % 25 == 0)
+            major = (value % 2 == 0)
             color = "#CCCCCC" if major else "#EEEEEE"
             self.create_line(px, top, px, bottom, fill=color, width=1, tags="grid")
             self.create_line(left, py, right, py, fill=color, width=1, tags="grid")
@@ -298,8 +312,8 @@ class ScatterCanvas(tk.Canvas):
         self.create_line(left, bottom, left, top,
                          fill="#666666", width=1.5, tags="axis")
 
-        # 刻度数字（0 / 25 / 50 / 75 / 100）
-        for value in (0, 25, 50, 75, 100):
+        # 刻度数字（0 / 2 / 4 / 6 / 8）
+        for value in (0, 2, 4, 6, 8):
             px, py = self.data_to_canvas(value, value)
             self.create_text(px, bottom + 18, text=str(value),
                              font=self._tick_font, fill="#666666", tags="axis")
@@ -343,26 +357,33 @@ class ScatterCanvas(tk.Canvas):
                     outline="", width=0,
                 )
 
-        # ---- 质心 ----
-        for index, item in enumerate(self._centroid_items):
+        # ---- 质心（叉号：items = [描边×2, 主线×2, 编号文字]） ----
+        for index, items in enumerate(self._centroid_items):
             label = self._centroid_labels[index]
+            under, main, text = items[0:2], items[2:4], items[4]
             if active is not None and label == active:
-                # 当前簇质心：边框加粗
-                self.itemconfigure(
-                    item, fill=self._cluster_color(label),
-                    outline="#000000", width=3.5,
-                )
+                # 当前簇质心：描边加粗
+                for item in under:
+                    self.itemconfigure(item, width=7)
+                for item in main:
+                    self.itemconfigure(item, width=3,
+                                       fill=self._cluster_color(label))
+                self.itemconfigure(text, fill=self._cluster_color(label))
             elif active is not None:
                 # 其他簇质心：淡化
-                self.itemconfigure(
-                    item, fill=self._light_color(label),
-                    outline="#000000", width=2,
-                )
+                for item in under:
+                    self.itemconfigure(item, width=4)
+                for item in main:
+                    self.itemconfigure(item, width=2.5,
+                                       fill=self._light_color(label))
+                self.itemconfigure(text, fill=self._light_color(label))
             else:
-                self.itemconfigure(
-                    item, fill=self._cluster_color(label),
-                    outline="#000000", width=2,
-                )
+                for item in under:
+                    self.itemconfigure(item, width=5)
+                for item in main:
+                    self.itemconfigure(item, width=3,
+                                       fill=self._cluster_color(label))
+                self.itemconfigure(text, fill=self._cluster_color(label))
 
     def _cluster_color(self, cluster_id: int) -> str:
         """按簇编号取饱和色（超过 4 个簇时循环使用）。"""
@@ -394,7 +415,8 @@ class ScatterCanvas(tk.Canvas):
         clipped_x = min(max(x, self.X_MIN), self.X_MAX)
         clipped_y = min(max(y, self.Y_MIN), self.Y_MAX)
         if clipped_x != x or clipped_y != y:
-            print(f"警告：{name} 坐标 ({x}, {y}) 超出范围 [0,100]，"
+            print(f"警告：{name} 坐标 ({x}, {y}) 超出范围 "
+                  f"[{self.X_MIN:g}, {self.X_MAX:g}]，"
                   f"已裁剪为 ({clipped_x}, {clipped_y})")
         return clipped_x, clipped_y
 
@@ -430,23 +452,25 @@ def _demo() -> None:
     canvas = ScatterCanvas(root)
     canvas.pack(padx=10, pady=10)
 
-    # 固定测试数据：3 个簇，每簇 5 个点
+    # 固定测试数据：3 个簇，每簇 5 个点（坐标范围 [0,8]）
     points: List[Tuple[float, float]] = [
         # 簇 0：左下
-        (12, 18), (18, 26), (10, 30), (22, 15), (16, 22),
+        (1.2, 1.8), (1.8, 2.6), (1.0, 3.0), (2.2, 1.5), (1.6, 2.2),
         # 簇 1：右上
-        (72, 78), (80, 70), (68, 84), (85, 76), (76, 82),
+        (7.2, 7.8), (8.0, 7.0), (6.8, 7.6), (7.5, 6.8), (7.6, 7.4),
         # 簇 2：左上
-        (20, 75), (28, 68), (15, 82), (32, 80), (24, 70),
+        (2.0, 7.5), (2.8, 6.8), (1.5, 7.8), (3.2, 7.6), (2.4, 7.0),
     ]
     labels: List[int] = [0] * 5 + [1] * 5 + [2] * 5
-    centroids: List[Tuple[float, float]] = [(15.6, 22.2), (76.2, 78.0), (23.8, 75.0)]
+    centroids: List[Tuple[float, float]] = [
+        (1.56, 2.22), (7.42, 7.32), (2.38, 7.34),
+    ]
 
     # 各质心的历史位置（轨迹）
     trajectory_list: List[List[Tuple[float, float]]] = [
-        [(10, 10), (13, 18), (15.6, 22.2)],
-        [(60, 60), (70, 72), (76.2, 78.0)],
-        [(30, 60), (26, 70), (23.8, 75.0)],
+        [(1.0, 1.0), (1.3, 1.8), (1.56, 2.22)],
+        [(6.0, 6.0), (6.9, 6.9), (7.42, 7.32)],
+        [(3.0, 6.0), (2.6, 6.9), (2.38, 7.34)],
     ]
 
     steps: List = [
@@ -479,4 +503,3 @@ def _demo() -> None:
 
 if __name__ == "__main__":
     _demo()
-
