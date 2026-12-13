@@ -123,10 +123,13 @@ python ui.py
 ├── ui.py                                # 界面：散点画布、质心、轨迹、控件
 ├── main.py                              # 主程序：事件串联与状态机（待集成）
 ├── test_core_assign.py                  # 算法 A 单元测试（29 个用例）
-├── kmeans                               # 早期 C 语言算法原型（历史归档）
-└── assets/
-    └── ui_mockup.svg                    # 界面设计草图
+├── assets/
+│   └── ui_mockup.svg                    # 界面设计草图
+└── legacy/
+    └── kmeans.c                         # 早期 C 语言算法原型，仅供参照，非最终交付
 ```
+
+> **关于 `legacy/kmeans.c`**：这是项目初期的 C 语言命令行原型，实现了完整的 K-Means 算法（20 个点、3 类、迭代至收敛），用于验证算法思路并为 `core.py` 提供参照。**它不是最终交付物**，最终结果以 Python + Tkinter 可视化程序为准。
 
 ## 团队与分工
 
