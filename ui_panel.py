@@ -4,7 +4,7 @@
 对应分工表「界面工程师 B」与作业 2.3 节、4.3 节：
     * 侧边栏 - 参数区：K 值（2~5，分段按钮）、数据规模 N、播放速度
     * 侧边栏 - 状态区：当前轮次、进度条、当前步骤、SSE 及其变化、各簇点数、收敛提示
-    * 侧边栏 - 图例：青 / 橙 / 蓝 三簇、质心（同色深色叉号）、未分配点
+    * 侧边栏 - 图例：青 / 橙 / 蓝 三簇、质心（黑边簇色叉号）、轨迹虚线、未分配点
     * 底部   - 播放控制栏：开始 / 暂停、单步、上一步、重新撒点
     * 全部配色常量集中在文件头，界面 A 的画布可直接 import 复用
 
@@ -31,10 +31,11 @@ import tkinter as tk
 from tkinter import ttk
 
 # --------------------------------------------------------------------------
-# 配色方案：青 / 橙 / 蓝（与界面 A ui.py 的 CLUSTER_COLORS 完全一致）
+# 配色方案：青 / 橙 / 蓝（逐项对齐界面 A ui.py）
 #   簇填充  簇1 青 #06B6D4   簇2 橙 #F39C12   簇3 蓝 #3498DB
-#   质心叉  同色加深          #047F94        #B36F08        #246A99
-#   未分配点 中性灰 #A9B4C2
+#   轨迹浅色 #AEE8F3        #FAD7A0        #A9CCE3（ui.py: LIGHT_COLORS）
+#   质心叉  黑色描边 #000000 + 簇色填充（ui.py: draw_centroids 双层叉号）
+#   未分配点 中性灰 #9E9E9E（ui.py: NEUTRAL）
 #   界面底色 #F5F8FA   卡片/面板 #FFFFFF   主文字 #1F2A37   次文字 #6B7785
 #   强调色  #06B6D4（主按钮、进度条、滑块高亮，与簇 1 青同色）
 #   数值变化：SSE 下降 墨绿 #00806F，上升 暖橙 #E8833A
@@ -51,14 +52,21 @@ ACCENT_DARK = "#047F94"
 TREND_UP = "#E8833A"
 TREND_DOWN = "#00806F"
 
-# 与界面 A ui.py: CLUSTER_COLORS 同源，图例圆点/质心叉与画布散点天然同色
+# 与界面 A ui.py 逐项同源，图例符号与画布图元完全一致：
+#   CLUSTER_FILL  <- ui.py: CLUSTER_COLORS
+#   LIGHT_COLORS  <- ui.py: LIGHT_COLORS（轨迹浅色虚线）
+#   UNASSIGNED    <- ui.py: NEUTRAL（未分配散点）
+#   CENTROID_OUTLINE <- ui.py: draw_centroids 的黑色描边
 CLUSTER_FILL = ("#06B6D4", "#F39C12", "#3498DB")
 CLUSTER_DARK = ("#047F94", "#B36F08", "#246A99")
 CLUSTER_NAME = ("簇 1", "簇 2", "簇 3")
+LIGHT_COLORS = ("#AEE8F3", "#FAD7A0", "#A9CCE3")
+CENTROID_OUTLINE = "#000000"
 # K > 3 时的补充色，报告中的主配色仍是青 / 橙 / 蓝
 EXTRA_FILL = ("#8B5CF6", "#22C55E")
 EXTRA_DARK = ("#6D3BD6", "#15803D")
-UNASSIGNED = "#A9B4C2"
+EXTRA_LIGHT = ("#DDD0F7", "#C8ECD8")
+UNASSIGNED = "#9E9E9E"
 
 FONT = "Microsoft YaHei UI"
 FONT_TITLE = (FONT, 13, "bold")
@@ -88,6 +96,13 @@ def cluster_name(index):
     if index < len(CLUSTER_NAME):
         return CLUSTER_NAME[index]
     return "簇 %d" % (index + 1)
+
+
+def light_color(index):
+    """第 index 个簇的浅色（轨迹虚线），与界面 A _light_color 同源。"""
+    if index < len(LIGHT_COLORS):
+        return LIGHT_COLORS[index]
+    return EXTRA_LIGHT[(index - len(LIGHT_COLORS)) % len(EXTRA_LIGHT)]
 
 
 def read_field(state, key, default=None):
@@ -320,7 +335,7 @@ class SidePanel(tk.Frame):
             row = tk.Frame(self.count_box, bg=BG_CARD)
             row.pack(fill="x", pady=1)
             chip = tk.Canvas(row, width=12, height=12, bg=BG_CARD, highlightthickness=0)
-            chip.create_oval(1, 1, 11, 11, fill=cluster_fill(i), outline=cluster_dark(i))
+            chip.create_oval(1, 1, 11, 11, fill=cluster_fill(i), outline="")
             chip.pack(side="left", padx=(0, 6))
             tk.Label(row, text=cluster_name(i), bg=BG_CARD, fg=TEXT_SUB,
                      font=FONT_SMALL).pack(side="left")
@@ -331,28 +346,44 @@ class SidePanel(tk.Frame):
     def _rebuild_legend(self, k):
         for child in self.legend_box.winfo_children():
             child.destroy()
+
+        # 三簇散点：与界面 A draw_points 同源——纯填充、无描边
         for i in range(k):
             row = tk.Frame(self.legend_box, bg=BG_CARD)
             row.pack(fill="x", pady=1)
             chip = tk.Canvas(row, width=14, height=14, bg=BG_CARD, highlightthickness=0)
-            chip.create_oval(2, 2, 12, 12, fill=cluster_fill(i), outline=cluster_dark(i))
+            chip.create_oval(2, 2, 12, 12, fill=cluster_fill(i), outline="")
             chip.pack(side="left", padx=(0, 7))
             tk.Label(row, text="%s 的点" % cluster_name(i), bg=BG_CARD, fg=TEXT_SUB,
                      font=FONT_SMALL).pack(side="left")
 
+        # 质心：与界面 A draw_centroids 同源——黑色粗描边打底 + 簇色细线覆盖
         row = tk.Frame(self.legend_box, bg=BG_CARD)
         row.pack(fill="x", pady=1)
         chip = tk.Canvas(row, width=14, height=14, bg=BG_CARD, highlightthickness=0)
-        chip.create_line(2, 2, 12, 12, fill=cluster_dark(0), width=2)
-        chip.create_line(12, 2, 2, 12, fill=cluster_dark(0), width=2)
+        for x1, y1, x2, y2 in ((2, 2, 12, 12), (12, 2, 2, 12)):
+            chip.create_line(x1, y1, x2, y2, fill=CENTROID_OUTLINE, width=4,
+                             capstyle=tk.ROUND)
+            chip.create_line(x1, y1, x2, y2, fill=cluster_fill(0), width=2,
+                             capstyle=tk.ROUND)
         chip.pack(side="left", padx=(0, 7))
-        tk.Label(row, text="质心（同色深色叉号）", bg=BG_CARD, fg=TEXT_SUB,
+        tk.Label(row, text="质心（黑边簇色叉号）", bg=BG_CARD, fg=TEXT_SUB,
                  font=FONT_SMALL).pack(side="left")
 
+        # 轨迹：与界面 A draw_trajectory 同源——簇浅色虚线
         row = tk.Frame(self.legend_box, bg=BG_CARD)
         row.pack(fill="x", pady=1)
         chip = tk.Canvas(row, width=14, height=14, bg=BG_CARD, highlightthickness=0)
-        chip.create_oval(3, 3, 11, 11, fill=UNASSIGNED, outline=UNASSIGNED)
+        chip.create_line(1, 7, 13, 7, fill=light_color(0), width=2, dash=(5, 4))
+        chip.pack(side="left", padx=(0, 7))
+        tk.Label(row, text="质心移动轨迹（簇色虚线）", bg=BG_CARD, fg=TEXT_SUB,
+                 font=FONT_SMALL).pack(side="left")
+
+        # 未分配点：与界面 A NEUTRAL 同源
+        row = tk.Frame(self.legend_box, bg=BG_CARD)
+        row.pack(fill="x", pady=1)
+        chip = tk.Canvas(row, width=14, height=14, bg=BG_CARD, highlightthickness=0)
+        chip.create_oval(3, 3, 11, 11, fill=UNASSIGNED, outline="")
         chip.pack(side="left", padx=(0, 7))
         tk.Label(row, text="未分配的点（步骤 0）", bg=BG_CARD, fg=TEXT_SUB,
                  font=FONT_SMALL).pack(side="left")
