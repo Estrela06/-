@@ -1,26 +1,19 @@
-"""K-Means 可视化教学演示 —— 核心计算模块（前半）
+"""K-Means 可视化教学演示 —— 核心计算模块（完整版：算法 A 前半 + 算法 B 后半）
 
-角色：算法工程师 A
-分支：feature/core-assign
-文档：第 2.2 节 步骤 1（分配）
+前半（算法工程师 A，feature/core-assign）：数据结构、欧氏距离、点归簇、数据生成
+后半（算法工程师 B，feature/core-update）：质心更新、SSE 计算、收敛判定
+
+集成说明
+    本文件前半部分完全保留算法 A 的实现，未作任何修改；
+    后半部分由集成层按组长接口约定补入 update_centroids / sse / has_converged /
+    MAX_ITER，供 main.py 直接 import。
+    算法 B 原先的独立脚本 kmeans.py 使用 list + [0,10] 坐标且 import 即执行，
+    无法被集成层调用，故按本文件统一的 Point/Centroid + [0,1] 约定重写。
 
 坐标系约定（算法层 ↔ 界面层的职责划分）
-    本模块（算法层）内部一律使用归一化的二维平面，x、y 均取值 [0, 1]；
-    距离、分配等计算都在这个 [0, 1] 空间里完成，与界面尺寸、像素无关。
-    界面层（ScatterCanvas）的数据坐标范围固定为 [0, 8] × [0, 8]，保持不变；
-    由集成层在把算法坐标传给界面之前，统一将算法坐标乘以 8 映射到 [0, 8]
-    （即 ui_x = algo_x * 8，ui_y = algo_y * 8）。
-    因此本模块只负责 [0, 1] 下的计算，不做任何缩放，也不依赖任何图形库，
-    方便直接写单元测试。
-
-本文件只实现「前半部分」：
-    数据结构      Point、Centroid
-    欧氏距离      euclidean
-    点归簇逻辑    nearest_centroid、assign_clusters
-    配套数据生成  generate_points、init_centroids
-
-后半部分（质心更新、SSE 计算、收敛判定）由算法工程师 B 在同一个文件里继续追加，
-无需修改本文件的任何内容。
+    算法层内部一律使用归一化二维平面，x、y 均取值 [0, 1]；
+    界面层（ScatterCanvas）数据坐标固定为 [0, 8] × [0, 8]；
+    由集成层在传值前统一乘 8 映射（ui = algo * 8），本模块不做任何缩放。
 """
 
 from __future__ import annotations
@@ -32,6 +25,15 @@ from dataclasses import dataclass, field
 # 未分配归属的簇编号，界面层据此把点画成灰色
 UNASSIGNED = -1
 
+# 收敛判定参数（组长文档：阈值默认 1e-4，最多迭代 20 次）
+MAX_ITER = 20
+CONVERGE_EPS = 1e-4
+TOLERANCE = CONVERGE_EPS  # 兼容算法B测试（别名，值与 CONVERGE_EPS 相同）
+
+
+# ===========================================================================
+# 前半部分 —— 算法工程师 A（原样保留，勿改）
+# ===========================================================================
 
 @dataclass
 class Point:
@@ -129,120 +131,88 @@ def init_centroids(k: int, rng: random.Random | None = None) -> list[Centroid]:
     return centroids
 
 
-# 最大迭代次数：防止样本分布特殊时质心来回震荡、演示永远跑不完
-MAX_ITER: int = 20
+# ===========================================================================
+# 后半部分 —— 算法工程师 B（按小组接口约定重写，供 main.py 调用）
+# ===========================================================================
 
-# 质心位移收敛阈值：坐标空间是算法 A 约定的 [0, 1]，1e-4 相当于 0.1‰ 的移动
-TOLERANCE: float = 1e-4
+def update_centroids(points: list[Point], centroids: list[Centroid]) -> list[float]:
+    """步骤 2（更新质心）：每个质心移到本簇所有点的坐标均值位置。
 
+    - 空簇（没有任何点归属）时质心保持不动，移动量记为 0，避免除零。
+    - 更新后调用 Centroid.record() 记录新位置，供界面层画移动轨迹。
+    - 返回 shifts：每个质心本轮的移动距离（欧氏距离），供收敛判定使用。
 
-def _require_assignments(points: list, centroids: list) -> None:
-    """步骤 2、步骤 3 的共同前置检查：质心非空，且每个点都已经分到合法的簇。
-
-    更新与 SSE 都建立在「簇归属已知」之上，点还是灰色（cluster = -1，
-    即算法 A 的 UNASSIGNED）时算出来的均值或 SSE 没有意义，
-    因此显式报错，而不是悄悄返回 0。
+    主程序调用：shifts = update_centroids(points, centroids)
     """
-    if not centroids:
-        raise ValueError("质心列表为空，无法更新或统计")
-
     k = len(centroids)
+    if k == 0:
+        raise ValueError("质心列表为空，无法更新")
+
+    # 边界校验：出现未分配点(-1)或越界簇号时直接报错（算法B的约定）
     for p in points:
-        if p.cluster < 0:  # 负数即未分配
-            raise ValueError("存在尚未分配归属的点，请先调用 assign_clusters")
-        if p.cluster >= k:
-            raise ValueError(f"点的簇编号 {p.cluster} 超出质心数量 {k}")
+        if p.cluster < 0 or p.cluster >= k:
+            raise ValueError(f"点的簇编号 {p.cluster} 越界（质心数={k}）")
 
-
-def update_centroids(points: list, centroids: list) -> list:
-    """步骤 2（更新）：每个质心移动到本簇所有点坐标的均值位置。
-
-    对每个簇，把簇内所有点的横坐标相加后除以点数得到新横坐标，纵坐标同理；
-    更新后把新位置写入 centroid.history，界面层据此刻画质心移动轨迹（F7）。
-
-    返回每个质心的位移距离（与 centroids 按下标一一对应），
-    供步骤 3 的 has_converged 判定本轮是否收敛。
-
-    空簇（一个点都没分到）：保留原质心位置不动、位移记 0，且不在轨迹里追加
-    重复点。这是「K 大于实际簇数」时的正常现象，不是错误。
-    """
-    _require_assignments(points, centroids)
-
-    k = len(centroids)
-    sum_x = [0.0] * k
-    sum_y = [0.0] * k
+    sums = [[0.0, 0.0] for _ in range(k)]
     counts = [0] * k
-    for p in points:  # 只遍历一遍样本，同时累加 x、y 与计数，复杂度 O(N + K)
-        sum_x[p.cluster] += p.x
-        sum_y[p.cluster] += p.y
+    for p in points:
+        sums[p.cluster][0] += p.x
+        sums[p.cluster][1] += p.y
         counts[p.cluster] += 1
 
-    shifts: list = []
-    for index, centroid in enumerate(centroids):
-        if counts[index] == 0:  # 空簇：原地不动，轨迹不追加
+    shifts: list[float] = []
+    for j, c in enumerate(centroids):
+        if counts[j] == 0:
+            # 空簇：质心保持不动且不记历史（组长文档要求状态栏黄色警告，由界面层显示）
             shifts.append(0.0)
             continue
-
-        new_x = sum_x[index] / counts[index]
-        new_y = sum_y[index] / counts[index]
-        shifts.append(math.hypot(new_x - centroid.x, new_y - centroid.y))
-
-        centroid.x, centroid.y = new_x, new_y
-        centroid.record()
+        new_x = sums[j][0] / counts[j]
+        new_y = sums[j][1] / counts[j]
+        shifts.append(math.hypot(new_x - c.x, new_y - c.y))
+        c.x, c.y = new_x, new_y
+        c.record()  # 记录本轮结束后的位置（轨迹 = 初始位置 + 每轮位置）
     return shifts
 
 
-def sse(points: list, centroids: list) -> float:
-    """F6 过程统计：SSE（误差平方和）= Σ 每个点到所属质心的欧氏距离的平方。
+def sse(points: list[Point], centroids: list[Centroid]) -> float:
+    """步骤 3 辅助：计算当前簇内平方误差和（Sum of Squared Errors）。
 
-    在「更新之后」调用，衡量的是本轮分簇结果的紧凑程度：
-    K-Means 的每一轮迭代都会让 SSE 单调不增，收敛时 SSE 不再变化，
-    因此界面层可以把 SSE 的下降趋势当作「算法正在变好」的可视证据。
+    SSE = Σ 每个点到其所属质心的欧氏距离平方。未分配点（cluster = -1）不计入。
+    主程序调用：cur_sse = sse(points, centroids)
     """
-    _require_assignments(points, centroids)
-
     total = 0.0
+    k = len(centroids)
     for p in points:
+        if p.cluster < 0 or p.cluster >= k:
+            raise ValueError(f"点的簇编号 {p.cluster} 越界（质心数={k}）")
         c = centroids[p.cluster]
         total += (p.x - c.x) ** 2 + (p.y - c.y) ** 2
     return total
 
 
-def has_converged(
-    shifts: list,
-    turn: int,
-    tolerance: float = TOLERANCE,
-    max_iter: int = MAX_ITER,
-) -> bool:
-    """步骤 3（判定）：本轮结束后是否应当停止迭代。
+def has_converged(shifts: list[float], round_no: int,
+                  tolerance: float = TOLERANCE, max_iter: int = MAX_ITER) -> bool:
+    """步骤 3（收敛判定）：满足任一条件即收敛。
 
-    shifts：update_centroids 返回的各质心位移；
-    turn：刚刚完成的是第几轮（从 1 开始计）。
+    1) 所有质心本轮移动距离都小于 tolerance（默认 1e-4）；
+    2) 已达到 max_iter（默认 20）——强制停止，防止震荡不收敛。
 
-    满足任一条即停止：
-      1. 所有质心的位移都小于阈值 tolerance（默认 1e-4），即质心基本不再移动；
-      2. 轮次 turn 已达到上限 max_iter（默认 20），即使未收敛也强制停止，
-         避免点分布特殊时质心来回震荡、演示永远跑不完。
+    主程序调用：converged = has_converged(shifts, round_no)
+    tolerance / max_iter 为可选参数，兼容算法B单元测试；默认值与主程序一致。
     """
-    if turn >= max_iter:
+    if round_no >= max_iter:
         return True
-    return max(shifts, default=0.0) < tolerance
+    return all(shift < tolerance for shift in shifts)
 
 if __name__ == "__main__":
-    # 简单自检：生成一批点、放两个质心、跑一次分配
+    # 自检：跑一个完整的小例子，验证四段流水线可串起来
     demo_rng = random.Random(2024)
-    demo_points = generate_points(6, demo_rng)
-    demo_centroids = init_centroids(2, demo_rng)
-
-    print("质心：")
-    for i, c in enumerate(demo_centroids):
-        print(f"  C{i} = ({c.x:.3f}, {c.y:.3f})")
-
-    print("\n点到各质心的距离与归属：")
-    for p in demo_points:
-        distances = [f"{euclidean(p, c):.3f}" for c in demo_centroids]
-        nearest = nearest_centroid(p, demo_centroids)
-        print(f"  P({p.x:.3f}, {p.y:.3f})  距离={distances}  → 簇 {nearest}")
-
-    labels = assign_clusters(demo_points, demo_centroids)
-    print(f"\n分配结果：{labels}")
+    pts = generate_points(30, demo_rng)
+    cents = init_centroids(3, demo_rng)
+    for turn in range(1, MAX_ITER + 1):
+        assign_clusters(pts, cents)
+        sh = update_centroids(pts, cents)
+        print(f"轮 {turn:2d}: SSE = {sse(pts, cents):.6f}")
+        if has_converged(sh, turn):
+            print("已收敛" if turn < MAX_ITER else "达到最大迭代次数")
+            break
