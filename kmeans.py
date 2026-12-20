@@ -1,5 +1,4 @@
 from core import assign_labels
-
 K = 3
 MAX_ITER = 20
 EPS = 1e-6
@@ -35,8 +34,7 @@ def update_centers(points, labels, centers, k, eps=1e-6):
 
 for step in range(MAX_ITER):
     labels = assign_labels(points, centers)
-    centers, sse, changed = update_centers(points, labels, centers, K, EPS)
-
+centers, sse, changed = update_centers(points, labels, centers, K, EPS)
     if not changed:
         print("质心已收敛，停止迭代。")
         break
