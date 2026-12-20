@@ -145,12 +145,17 @@ class Controller:
     # ------------------------------------------------------------------
     # 单步（F3）：分配 → 更新质心 → 判定
     # ------------------------------------------------------------------
-    def on_step(self):
-        """执行一轮完整迭代，把旧帧留在栈里、新帧追加到末尾。"""
+    def on_step(self, from_auto: bool = False):
+        """执行一轮完整迭代，把旧帧留在栈里、新帧追加到末尾。
+
+        from_auto=True 表示由自动播放的 _auto_tick 调用，此时不停止播放；
+        手动点「单步」时用默认值 False，会先停止正在进行的自动播放。
+        """
         cur = self.frames[self.idx]
         if cur.converged:
             return                          # 已收敛，不再推进
-        self._stop_auto()
+        if not from_auto:
+            self._stop_auto()
 
         # 从当前快照重建可变状态，再走算法三步
         points, centroids = _rebuild_state(cur)
@@ -218,8 +223,10 @@ class Controller:
         if cur.converged:
             self._stop_auto()
             return
-        self.on_step()                      # 走单步逻辑（含压栈）
-        if not self.frames[self.idx].converged:
+        self.on_step(from_auto=True)        # 走单步逻辑（含压栈），保持播放状态
+        if self.frames[self.idx].converged:
+            self._stop_auto()               # 本轮达成收敛：停止播放、复位按钮
+        else:
             delay = self.side.speed_delay_ms()
             self._auto_job = self.root.after(delay, self._auto_tick)
 
