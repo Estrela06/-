@@ -28,6 +28,7 @@ UNASSIGNED = -1
 # 收敛判定参数（组长文档：阈值默认 1e-4，最多迭代 20 次）
 MAX_ITER = 20
 CONVERGE_EPS = 1e-4
+TOLERANCE = CONVERGE_EPS  # 兼容算法B测试（别名，值与 CONVERGE_EPS 相同）
 
 
 # ===========================================================================
@@ -147,24 +148,28 @@ def update_centroids(points: list[Point], centroids: list[Centroid]) -> list[flo
     if k == 0:
         raise ValueError("质心列表为空，无法更新")
 
+    # 边界校验：出现未分配点(-1)或越界簇号时直接报错（算法B的约定）
+    for p in points:
+        if p.cluster < 0 or p.cluster >= k:
+            raise ValueError(f"点的簇编号 {p.cluster} 越界（质心数={k}）")
+
     sums = [[0.0, 0.0] for _ in range(k)]
     counts = [0] * k
     for p in points:
-        if 0 <= p.cluster < k:
-            sums[p.cluster][0] += p.x
-            sums[p.cluster][1] += p.y
-            counts[p.cluster] += 1
+        sums[p.cluster][0] += p.x
+        sums[p.cluster][1] += p.y
+        counts[p.cluster] += 1
 
     shifts: list[float] = []
     for j, c in enumerate(centroids):
         if counts[j] == 0:
-            # 空簇：质心保持不动（边界情况，组长文档要求状态栏黄色警告，由界面层显示）
+            # 空簇：质心保持不动且不记历史（组长文档要求状态栏黄色警告，由界面层显示）
             shifts.append(0.0)
-        else:
-            new_x = sums[j][0] / counts[j]
-            new_y = sums[j][1] / counts[j]
-            shifts.append(math.hypot(new_x - c.x, new_y - c.y))
-            c.x, c.y = new_x, new_y
+            continue
+        new_x = sums[j][0] / counts[j]
+        new_y = sums[j][1] / counts[j]
+        shifts.append(math.hypot(new_x - c.x, new_y - c.y))
+        c.x, c.y = new_x, new_y
         c.record()  # 记录本轮结束后的位置（轨迹 = 初始位置 + 每轮位置）
     return shifts
 
@@ -178,24 +183,26 @@ def sse(points: list[Point], centroids: list[Centroid]) -> float:
     total = 0.0
     k = len(centroids)
     for p in points:
-        if 0 <= p.cluster < k:
-            c = centroids[p.cluster]
-            total += (p.x - c.x) ** 2 + (p.y - c.y) ** 2
+        if p.cluster < 0 or p.cluster >= k:
+            raise ValueError(f"点的簇编号 {p.cluster} 越界（质心数={k}）")
+        c = centroids[p.cluster]
+        total += (p.x - c.x) ** 2 + (p.y - c.y) ** 2
     return total
 
 
-def has_converged(shifts: list[float], round_no: int) -> bool:
+def has_converged(shifts: list[float], round_no: int,
+                  tolerance: float = TOLERANCE, max_iter: int = MAX_ITER) -> bool:
     """步骤 3（收敛判定）：满足任一条件即收敛。
 
-    1) 所有质心本轮移动距离都小于 CONVERGE_EPS（1e-4）；
-    2) 已达到最大迭代次数 MAX_ITER（20）——强制停止，防止震荡不收敛。
+    1) 所有质心本轮移动距离都小于 tolerance（默认 1e-4）；
+    2) 已达到 max_iter（默认 20）——强制停止，防止震荡不收敛。
 
     主程序调用：converged = has_converged(shifts, round_no)
+    tolerance / max_iter 为可选参数，兼容算法B单元测试；默认值与主程序一致。
     """
-    if round_no >= MAX_ITER:
+    if round_no >= max_iter:
         return True
-    return all(shift < CONVERGE_EPS for shift in shifts)
-
+    return all(shift < tolerance for shift in shifts)
 
 if __name__ == "__main__":
     # 自检：跑一个完整的小例子，验证四段流水线可串起来
