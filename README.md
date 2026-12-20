@@ -87,7 +87,12 @@ python --version               # 需 3.10+
 python main.py
 ```
 
-> 算法核心 `core.py` 在开发阶段曾通过 29 个单元测试（分配、距离、边界情况），测试脚本保留在 `feature/core-assign` 分支；当前 `main` 聚焦可运行演示程序。
+算法单元测试（43 个用例，全部通过）：
+
+```bash
+python -m unittest test_core_assign -v   # 29 个：分配、距离、边界情况
+python -m unittest test_core -v          # 14 个：质心更新、SSE、收敛判定
+```
 
 ## 使用说明
 
@@ -108,15 +113,20 @@ python main.py
 .
 ├── README.md                            # 本文件（项目说明）
 ├── LICENSE                              # MIT 开源协议
-├── Project_Requirements_and_Design.md   # 需求与设计文档（v1.6）
+├── Project_Requirements_and_Design.md   # 需求与设计文档（v1.7）
 ├── AI_Prompts_Log.md                    # 全员 AI 提示词记录（158 行）
 ├── core.py                              # 核心算法：数据结构、距离、分配、更新、SSE、收敛判定
 ├── ui.py                                # 界面 A：散点画布、质心、轨迹绘制
 ├── ui_panel.py                          # 界面 B：侧边栏、控制栏、按钮与状态展示
 ├── main.py                              # 主程序：事件串联、状态机、坐标 ×8 映射
+├── test_core.py                         # 单元测试 B：质心更新、SSE、收敛判定（14 个）
+├── test_core_assign.py                  # 单元测试 A：分配、距离、边界情况（29 个）
 ├── docs/
 │   ├── integration.md                   # 集成工程师任务文档
-│   └── Conflict_Drill_Record.md         # 冲突演练记录（Git 协作证据）
+│   ├── Conflict_Drill_Record.md         # 冲突演练记录（Git 协作证据）
+│   ├── algorithm-a.md                   # 算法 A 设计说明
+│   ├── algorithm-b.md                   # 算法 B 设计说明
+│   └── interface-b.md                   # 界面 B 设计说明
 ├── assets/
 │   ├── app_screenshot.png               # 程序实际运行截图（README 中引用）
 │   ├── ui_mockup.png                    # 界面设计草图（PNG）
@@ -146,7 +156,7 @@ python main.py
 
 | 维度 | 占比 | 状态 |
 | ---- | ---- | ---- |
-| 文档规范（Markdown） | 20% | ✅ 需求与设计文档 v1.6、本 README、冲突演练记录齐备 |
+| 文档规范（Markdown） | 20% | ✅ 需求与设计文档 v1.7、本 README、冲突演练记录齐备 |
 | 协作流程（Git） | 30% | ✅ 6 条功能分支 + commit + PR；冲突演练已完成并留证 |
 | AI 应用（Vibe Coding） | 25% | ✅ `AI_Prompts_Log.md` 已汇总 6 人提示词与心得 |
 | 程序实现与展示 | 25% | ✅ 完整程序已合入 main，可直接运行 |
