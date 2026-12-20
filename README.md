@@ -108,7 +108,7 @@ python main.py
 .
 ├── README.md                            # 本文件（项目说明）
 ├── LICENSE                              # MIT 开源协议
-├── Project_Requirements_and_Design.md   # 需求与设计文档（v1.5）
+├── Project_Requirements_and_Design.md   # 需求与设计文档（v1.6）
 ├── AI_Prompts_Log.md                    # 全员 AI 提示词记录（158 行）
 ├── core.py                              # 核心算法：数据结构、距离、分配、更新、SSE、收敛判定
 ├── ui.py                                # 界面 A：散点画布、质心、轨迹绘制
@@ -145,7 +145,7 @@ python main.py
 
 | 维度 | 占比 | 状态 |
 | ---- | ---- | ---- |
-| 文档规范（Markdown） | 20% | ✅ 需求与设计文档 v1.5、本 README、冲突演练记录齐备 |
+| 文档规范（Markdown） | 20% | ✅ 需求与设计文档 v1.6、本 README、冲突演练记录齐备 |
 | 协作流程（Git） | 30% | ✅ 6 条功能分支 + commit + PR；冲突演练已完成并留证 |
 | AI 应用（Vibe Coding） | 25% | ✅ `AI_Prompts_Log.md` 已汇总 6 人提示词与心得 |
 | 程序实现与展示 | 25% | ✅ 完整程序已合入 main，可直接运行 |
